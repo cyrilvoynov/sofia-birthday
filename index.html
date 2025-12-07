@@ -19,6 +19,48 @@
             font-family: 'VT323', monospace;
         }
         
+        /* START SCREEN */
+        #start-screen {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: #000;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 200;
+            cursor: pointer;
+        }
+        
+        #start-screen .star {
+            font-size: 60px;
+            animation: pulse 2s ease-in-out infinite;
+        }
+        
+        #start-screen .prompt {
+            color: #fff;
+            font-size: clamp(20px, 5vw, 32px);
+            margin-top: 30px;
+            animation: blink-text 1.5s ease-in-out infinite;
+        }
+        
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); opacity: 1; }
+            50% { transform: scale(1.2); opacity: 0.7; }
+        }
+        
+        @keyframes blink-text {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.3; }
+        }
+        
+        #start-screen.hidden {
+            display: none;
+        }
+        
         /* INTRO SCREEN */
         #intro {
             position: fixed;
@@ -33,6 +75,13 @@
             align-items: center;
             z-index: 100;
             padding: 20px;
+            opacity: 0;
+            pointer-events: none;
+        }
+        
+        #intro.active {
+            opacity: 1;
+            pointer-events: auto;
         }
         
         .text-line {
@@ -117,6 +166,12 @@
     </style>
 </head>
 <body>
+    <!-- START SCREEN -->
+    <div id="start-screen">
+        <div class="star">⭐</div>
+        <div class="prompt">tap to start</div>
+    </div>
+    
     <!-- INTRO SCREEN -->
     <div id="intro">
         <div class="text-line" id="line1">sofia</div>
@@ -136,6 +191,107 @@
     
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
     <script>
+        // ============ AUDIO SYSTEM ============
+        let audioCtx;
+        let musicGain;
+        let musicStarted = false;
+        
+        function initAudio() {
+            audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            musicGain = audioCtx.createGain();
+            musicGain.gain.value = 0.15;
+            musicGain.connect(audioCtx.destination);
+        }
+        
+        // Undertale-style typing sound
+        function playTypeSound() {
+            if (!audioCtx) return;
+            
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            
+            // Classic Undertale "blip" - square wave, short duration
+            osc.type = 'square';
+            osc.frequency.value = 400 + Math.random() * 100; // Slight variation
+            
+            gain.gain.setValueAtTime(0.15, audioCtx.currentTime);
+            gain.gain.exponentialDecayTo = 0.01;
+            gain.gain.setValueAtTime(0.15, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.05);
+            
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            
+            osc.start(audioCtx.currentTime);
+            osc.stop(audioCtx.currentTime + 0.05);
+        }
+        
+        // Ambient space music generator
+        function startMusic() {
+            if (!audioCtx || musicStarted) return;
+            musicStarted = true;
+            
+            // Create dreamy pad synth
+            const notes = [220, 277.18, 329.63, 440, 554.37]; // A minor pentatonic
+            
+            function playPad() {
+                const note = notes[Math.floor(Math.random() * notes.length)];
+                
+                const osc1 = audioCtx.createOscillator();
+                const osc2 = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                const filter = audioCtx.createBiquadFilter();
+                
+                osc1.type = 'sine';
+                osc2.type = 'triangle';
+                osc1.frequency.value = note;
+                osc2.frequency.value = note * 1.002; // Slight detune for thickness
+                
+                filter.type = 'lowpass';
+                filter.frequency.value = 800;
+                
+                gain.gain.setValueAtTime(0, audioCtx.currentTime);
+                gain.gain.linearRampToValueAtTime(0.3, audioCtx.currentTime + 2);
+                gain.gain.linearRampToValueAtTime(0, audioCtx.currentTime + 6);
+                
+                osc1.connect(filter);
+                osc2.connect(filter);
+                filter.connect(gain);
+                gain.connect(musicGain);
+                
+                osc1.start(audioCtx.currentTime);
+                osc2.start(audioCtx.currentTime);
+                osc1.stop(audioCtx.currentTime + 6);
+                osc2.stop(audioCtx.currentTime + 6);
+            }
+            
+            // Play notes at intervals
+            playPad();
+            setInterval(playPad, 3000);
+            
+            // Add subtle "sparkle" sounds
+            function playSparkle() {
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                
+                osc.type = 'sine';
+                osc.frequency.value = 800 + Math.random() * 1200;
+                
+                gain.gain.setValueAtTime(0.05, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.5);
+                
+                osc.connect(gain);
+                gain.connect(musicGain);
+                
+                osc.start(audioCtx.currentTime);
+                osc.stop(audioCtx.currentTime + 0.5);
+            }
+            
+            setInterval(() => {
+                if (Math.random() > 0.5) playSparkle();
+            }, 800);
+        }
+        
         // ============ TYPING ANIMATION ============
         const lines = [
             { el: document.getElementById('line1'), text: 'sofia', delay: 500 },
@@ -144,14 +300,15 @@
             { el: document.getElementById('line4'), text: '✨ let\'s celebrate ✨', delay: 2000 }
         ];
         
-        async function typeText(element, text, speed = 80) {
+        async function typeText(element, text, speed = 70) {
             element.classList.add('typing');
             element.textContent = '';
             
             for (let i = 0; i < text.length; i++) {
                 element.textContent += text[i];
-                // Play typing sound effect (optional - uncomment if you add audio)
-                // playTypeSound();
+                if (text[i] !== ' ') {
+                    playTypeSound();
+                }
                 await new Promise(r => setTimeout(r, speed));
             }
             
@@ -159,6 +316,7 @@
         }
         
         async function runIntro() {
+            document.getElementById('intro').classList.add('active');
             await new Promise(r => setTimeout(r, 800));
             
             for (const line of lines) {
@@ -170,10 +328,11 @@
             await new Promise(r => setTimeout(r, 2000));
             document.getElementById('intro').classList.add('fade-out');
             
-            // Show 3D scene
+            // Show 3D scene and start music
             await new Promise(r => setTimeout(r, 500));
             document.getElementById('canvas-container').classList.add('visible');
             document.getElementById('birthday-text').classList.add('visible');
+            startMusic();
         }
         
         // ============ THREE.JS 3D SCENE ============
@@ -451,7 +610,13 @@
         
         // ============ START ============
         init3D();
-        runIntro();
+        
+        // Wait for user interaction to enable audio
+        document.getElementById('start-screen').addEventListener('click', () => {
+            initAudio();
+            document.getElementById('start-screen').classList.add('hidden');
+            runIntro();
+        });
     </script>
 </body>
 </html>
