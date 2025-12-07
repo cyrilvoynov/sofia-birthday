@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Happy Birthday Sofia 💫</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=VT323&display=swap');
+        
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            background: #000;
+            overflow: hidden;
+            font-family: 'VT323', monospace;
+        }
+        
+        /* INTRO SCREEN */
+        #intro {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: #000;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+            padding: 20px;
+        }
+        
+        .text-line {
+            color: #fff;
+            font-size: clamp(18px, 5vw, 32px);
+            margin: 10px 0;
+            opacity: 0;
+            letter-spacing: 2px;
+        }
+        
+        .text-line::before {
+            content: '> ';
+            color: #ffff00;
+        }
+        
+        .typing {
+            opacity: 1;
+            overflow: hidden;
+            white-space: nowrap;
+            border-right: 3px solid #fff;
+            animation: blink 0.7s step-end infinite;
+        }
+        
+        .typed {
+            border-right: none;
+        }
+        
+        @keyframes blink {
+            50% { border-color: transparent; }
+        }
+        
+        .fade-out {
+            animation: fadeOut 1.5s ease-out forwards;
+        }
+        
+        @keyframes fadeOut {
+            to { opacity: 0; pointer-events: none; }
+        }
+        
+        /* 3D CANVAS */
+        #canvas-container {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            opacity: 0;
+            transition: opacity 2s ease-in;
+        }
+        
+        #canvas-container.visible {
+            opacity: 1;
+        }
+        
+        /* BIRTHDAY TEXT OVERLAY */
+        #birthday-text {
+            position: fixed;
+            bottom: 10%;
+            left: 0;
+            width: 100%;
+            text-align: center;
+            color: #fff;
+            font-size: clamp(24px, 6vw, 48px);
+            text-shadow: 0 0 20px #ff69b4, 0 0 40px #ff69b4;
+            opacity: 0;
+            transition: opacity 2s ease-in 1s;
+            pointer-events: none;
+            z-index: 10;
+        }
+        
+        #birthday-text.visible {
+            opacity: 1;
+        }
+        
+        #age {
+            display: block;
+            font-size: clamp(48px, 12vw, 96px);
+            color: #ffff00;
+            text-shadow: 0 0 30px #ffff00, 0 0 60px #ff6600;
+            margin-top: 10px;
+        }
+    </style>
+</head>
+<body>
+    <!-- INTRO SCREEN -->
+    <div id="intro">
+        <div class="text-line" id="line1">sofia</div>
+        <div class="text-line" id="line2">today is your birthday</div>
+        <div class="text-line" id="line3">i wish you all the best</div>
+        <div class="text-line" id="line4">✨ let's celebrate ✨</div>
+    </div>
+    
+    <!-- 3D SCENE -->
+    <div id="canvas-container"></div>
+    
+    <!-- BIRTHDAY TEXT -->
+    <div id="birthday-text">
+        Happy Birthday!
+        <span id="age">26</span>
+    </div>
+    
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script>
+        // ============ TYPING ANIMATION ============
+        const lines = [
+            { el: document.getElementById('line1'), text: 'sofia', delay: 500 },
+            { el: document.getElementById('line2'), text: 'today is your birthday', delay: 1500 },
+            { el: document.getElementById('line3'), text: 'i wish you all the best', delay: 1500 },
+            { el: document.getElementById('line4'), text: '✨ let\'s celebrate ✨', delay: 2000 }
+        ];
+        
+        async function typeText(element, text, speed = 80) {
+            element.classList.add('typing');
+            element.textContent = '';
+            
+            for (let i = 0; i < text.length; i++) {
+                element.textContent += text[i];
+                // Play typing sound effect (optional - uncomment if you add audio)
+                // playTypeSound();
+                await new Promise(r => setTimeout(r, speed));
+            }
+            
+            element.classList.add('typed');
+        }
+        
+        async function runIntro() {
+            await new Promise(r => setTimeout(r, 800));
+            
+            for (const line of lines) {
+                await typeText(line.el, line.text);
+                await new Promise(r => setTimeout(r, line.delay));
+            }
+            
+            // Wait then fade out intro
+            await new Promise(r => setTimeout(r, 2000));
+            document.getElementById('intro').classList.add('fade-out');
+            
+            // Show 3D scene
+            await new Promise(r => setTimeout(r, 500));
+            document.getElementById('canvas-container').classList.add('visible');
+            document.getElementById('birthday-text').classList.add('visible');
+        }
+        
+        // ============ THREE.JS 3D SCENE ============
+        let scene, camera, renderer, cake, candles = [], planets = [];
+        
+        function init3D() {
+            const container = document.getElementById('canvas-container');
+            
+            // Scene
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x0a0015);
+            
+            // Camera
+            camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
+            camera.position.set(0, 3, 8);
+            
+            // Renderer
+            renderer = new THREE.WebGLRenderer({ antialias: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            container.appendChild(renderer.domElement);
+            
+            // Lights
+            const ambientLight = new THREE.AmbientLight(0x404040, 0.5);
+            scene.add(ambientLight);
+            
+            const pointLight = new THREE.PointLight(0xffffff, 1, 100);
+            pointLight.position.set(5, 10, 5);
+            scene.add(pointLight);
+            
+            // Create cake
+            createCake();
+            
+            // Create stars
+            createStars();
+            
+            // Create planets
+            createPlanets();
+            
+            // Handle resize
+            window.addEventListener('resize', onWindowResize);
+            
+            // Start animation
+            animate();
+        }
+        
+        function createCake() {
+            cake = new THREE.Group();
+            
+            // Naïve art style - chunky, simple shapes with bright colors
+            
+            // Bottom layer (pink)
+            const bottomGeom = new THREE.CylinderGeometry(2, 2.2, 1.2, 8);
+            const bottomMat = new THREE.MeshLambertMaterial({ color: 0xff69b4 });
+            const bottom = new THREE.Mesh(bottomGeom, bottomMat);
+            bottom.position.y = 0.6;
+            cake.add(bottom);
+            
+            // Middle layer (yellow)
+            const middleGeom = new THREE.CylinderGeometry(1.5, 1.7, 1, 8);
+            const middleMat = new THREE.MeshLambertMaterial({ color: 0xffff00 });
+            const middle = new THREE.Mesh(middleGeom, middleMat);
+            middle.position.y = 1.7;
+            cake.add(middle);
+            
+            // Top layer (cyan)
+            const topGeom = new THREE.CylinderGeometry(1, 1.2, 0.8, 8);
+            const topMat = new THREE.MeshLambertMaterial({ color: 0x00ffff });
+            const top = new THREE.Mesh(topGeom, topMat);
+            top.position.y = 2.6;
+            cake.add(top);
+            
+            // Frosting drips (white spheres)
+            const frostingMat = new THREE.MeshLambertMaterial({ color: 0xffffff });
+            for (let i = 0; i < 12; i++) {
+                const angle = (i / 12) * Math.PI * 2;
+                const drip = new THREE.Mesh(
+                    new THREE.SphereGeometry(0.15, 6, 6),
+                    frostingMat
+                );
+                drip.position.set(
+                    Math.cos(angle) * 1.8,
+                    1.2 + Math.random() * 0.3,
+                    Math.sin(angle) * 1.8
+                );
+                cake.add(drip);
+            }
+            
+            // Candles
+            const candleColors = [0xff0000, 0x00ff00, 0x0000ff, 0xff00ff, 0xffff00];
+            for (let i = 0; i < 5; i++) {
+                const angle = (i / 5) * Math.PI * 2;
+                const candleGroup = new THREE.Group();
+                
+                // Candle stick
+                const candleGeom = new THREE.CylinderGeometry(0.08, 0.08, 0.6, 6);
+                const candleMat = new THREE.MeshLambertMaterial({ color: candleColors[i] });
+                const candle = new THREE.Mesh(candleGeom, candleMat);
+                candleGroup.add(candle);
+                
+                // Flame (emissive)
+                const flameGeom = new THREE.ConeGeometry(0.1, 0.25, 6);
+                const flameMat = new THREE.MeshBasicMaterial({ color: 0xffaa00 });
+                const flame = new THREE.Mesh(flameGeom, flameMat);
+                flame.position.y = 0.4;
+                candleGroup.add(flame);
+                
+                // Flame glow
+                const glowGeom = new THREE.SphereGeometry(0.15, 8, 8);
+                const glowMat = new THREE.MeshBasicMaterial({ 
+                    color: 0xffff00, 
+                    transparent: true, 
+                    opacity: 0.3 
+                });
+                const glow = new THREE.Mesh(glowGeom, glowMat);
+                glow.position.y = 0.4;
+                candleGroup.add(glow);
+                
+                candleGroup.position.set(
+                    Math.cos(angle) * 0.7,
+                    3.1,
+                    Math.sin(angle) * 0.7
+                );
+                
+                candles.push({ flame, glow, baseY: 0.4 });
+                cake.add(candleGroup);
+            }
+            
+            // Star on top
+            const starShape = new THREE.Shape();
+            const outerRadius = 0.4;
+            const innerRadius = 0.2;
+            for (let i = 0; i < 10; i++) {
+                const radius = i % 2 === 0 ? outerRadius : innerRadius;
+                const angle = (i / 10) * Math.PI * 2 - Math.PI / 2;
+                if (i === 0) {
+                    starShape.moveTo(Math.cos(angle) * radius, Math.sin(angle) * radius);
+                } else {
+                    starShape.lineTo(Math.cos(angle) * radius, Math.sin(angle) * radius);
+                }
+            }
+            const starGeom = new THREE.ExtrudeGeometry(starShape, { depth: 0.1, bevelEnabled: false });
+            const starMat = new THREE.MeshBasicMaterial({ color: 0xffff00 });
+            const star = new THREE.Mesh(starGeom, starMat);
+            star.rotation.x = -Math.PI / 2;
+            star.position.y = 3.5;
+            cake.add(star);
+            
+            scene.add(cake);
+        }
+        
+        function createStars() {
+            const starGeom = new THREE.BufferGeometry();
+            const starCount = 1500;
+            const positions = new Float32Array(starCount * 3);
+            const colors = new Float32Array(starCount * 3);
+            
+            for (let i = 0; i < starCount; i++) {
+                // Spread stars in a sphere around the scene
+                const radius = 30 + Math.random() * 70;
+                const theta = Math.random() * Math.PI * 2;
+                const phi = Math.random() * Math.PI;
+                
+                positions[i * 3] = radius * Math.sin(phi) * Math.cos(theta);
+                positions[i * 3 + 1] = radius * Math.sin(phi) * Math.sin(theta);
+                positions[i * 3 + 2] = radius * Math.cos(phi);
+                
+                // Random star colors (white, yellow, light blue)
+                const colorChoice = Math.random();
+                if (colorChoice < 0.7) {
+                    colors[i * 3] = 1; colors[i * 3 + 1] = 1; colors[i * 3 + 2] = 1;
+                } else if (colorChoice < 0.85) {
+                    colors[i * 3] = 1; colors[i * 3 + 1] = 1; colors[i * 3 + 2] = 0.5;
+                } else {
+                    colors[i * 3] = 0.5; colors[i * 3 + 1] = 0.8; colors[i * 3 + 2] = 1;
+                }
+            }
+            
+            starGeom.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+            starGeom.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+            
+            const starMat = new THREE.PointsMaterial({ 
+                size: 0.5, 
+                vertexColors: true,
+                transparent: true,
+                opacity: 0.8
+            });
+            
+            const stars = new THREE.Points(starGeom, starMat);
+            scene.add(stars);
+        }
+        
+        function createPlanets() {
+            const planetData = [
+                { color: 0xff6b9d, size: 1.5, distance: 12, speed: 0.0003, y: 2 },
+                { color: 0x9b59b6, size: 0.8, distance: 8, speed: 0.0005, y: -1 },
+                { color: 0x3498db, size: 1.2, distance: 15, speed: 0.0002, y: 4 },
+                { color: 0x2ecc71, size: 0.6, distance: 10, speed: 0.0007, y: -3 },
+                { color: 0xf39c12, size: 1.0, distance: 18, speed: 0.00015, y: 1 }
+            ];
+            
+            planetData.forEach((data, i) => {
+                const geom = new THREE.IcosahedronGeometry(data.size, 1); // Low-poly look
+                const mat = new THREE.MeshLambertMaterial({ color: data.color });
+                const planet = new THREE.Mesh(geom, mat);
+                
+                // Add ring to one planet
+                if (i === 2) {
+                    const ringGeom = new THREE.RingGeometry(1.5, 2, 16);
+                    const ringMat = new THREE.MeshBasicMaterial({ 
+                        color: 0x87ceeb, 
+                        side: THREE.DoubleSide,
+                        transparent: true,
+                        opacity: 0.6
+                    });
+                    const ring = new THREE.Mesh(ringGeom, ringMat);
+                    ring.rotation.x = Math.PI / 2.5;
+                    planet.add(ring);
+                }
+                
+                planet.userData = { 
+                    distance: data.distance, 
+                    speed: data.speed, 
+                    angle: Math.random() * Math.PI * 2,
+                    y: data.y
+                };
+                
+                planets.push(planet);
+                scene.add(planet);
+            });
+        }
+        
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+        
+        let time = 0;
+        function animate() {
+            requestAnimationFrame(animate);
+            time += 0.016;
+            
+            // Rotate camera around cake
+            const cameraAngle = time * 0.2;
+            camera.position.x = Math.sin(cameraAngle) * 8;
+            camera.position.z = Math.cos(cameraAngle) * 8;
+            camera.position.y = 3 + Math.sin(time * 0.3) * 0.5;
+            camera.lookAt(0, 2, 0);
+            
+            // Animate candle flames
+            candles.forEach((candle, i) => {
+                const flicker = Math.sin(time * 15 + i) * 0.05;
+                candle.flame.scale.set(1 + flicker, 1 + flicker * 2, 1 + flicker);
+                candle.glow.scale.set(1 + flicker * 2, 1 + flicker * 2, 1 + flicker * 2);
+            });
+            
+            // Animate planets
+            planets.forEach(planet => {
+                planet.userData.angle += planet.userData.speed * 60;
+                planet.position.x = Math.cos(planet.userData.angle) * planet.userData.distance;
+                planet.position.z = Math.sin(planet.userData.angle) * planet.userData.distance;
+                planet.position.y = planet.userData.y + Math.sin(time * 0.5 + planet.userData.angle) * 0.5;
+                planet.rotation.y += 0.01;
+            });
+            
+            // Gentle cake float
+            if (cake) {
+                cake.position.y = Math.sin(time * 0.8) * 0.1;
+                cake.rotation.y = time * 0.1;
+            }
+            
+            renderer.render(scene, camera);
+        }
+        
+        // ============ START ============
+        init3D();
+        runIntro();
+    </script>
+</body>
+</html>
